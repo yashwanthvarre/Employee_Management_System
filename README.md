@@ -1,5 +1,7 @@
 # Employee Management System
 
+[![CI](https://github.com/yashwanthvarre/Employee_Management_System/actions/workflows/ci.yml/badge.svg)](https://github.com/yashwanthvarre/Employee_Management_System/actions/workflows/ci.yml)
+
 A simple Spring Boot REST API for basic CRUD operations on employee records. The application uses **Spring Boot**, **Spring Data JPA** and **Java Bean Validation** to provide a clean separation between the web layer, service layer and persistence layer.
 
 ## Features
@@ -24,7 +26,11 @@ Employee_Management_System/
 │   ├── model           → JPA entities
 │   ├── repository      → Spring Data repositories
 │   └── service         → Business logic
-└── src/main/resources → Application properties (not modified)
+├── src/main/resources → application.properties (H2 in-memory DB)
+└── src/test/java/com/example/demo
+    ├── service         → EmployeeService unit tests (Mockito)
+    ├── mapper          → EmployeeMapper unit tests
+    └── controller      → full-stack API tests (MockMvc + H2)
 ```
 
 ### Key Components
@@ -41,13 +47,28 @@ Employee_Management_System/
 
 ## API Endpoints
 
-| Method & Path | Description | Request Body |
-| --- | --- | --- |
-| `GET /employees` | Retrieve all employees. Returns a list of `EmployeeDTO`. | – |
-| `GET /employees/{id}` | Retrieve a single employee by ID. Returns 404 if not found. | – |
-| `POST /employees` | Create a new employee. Expects `EmployeeCreateDTO` (fields `name`, `role` – both required, 2–50 chars). | `{ "name": "John Doe", "role": "Developer" }` |
-| `PUT /employees/{id}` | Update an existing employee by ID. Expects `EmployeeUpdateDTO` (fields `name`, `role` – optional, 2–50 chars). | `{ "name": "Jane Doe", "role": "Manager" }` |
-| `DELETE /employees/{id}` | Delete the employee by ID. | – |
+| Method & Path | Description | Success | Errors |
+| --- | --- | --- | --- |
+| `GET /employees` | List all employees | `200` | – |
+| `GET /employees/{id}` | Get one employee | `200` | `404` not found, `400` non-numeric id |
+| `POST /employees` | Create an employee. `name` and `role` are required, 2–50 characters | `201` | `400` validation / malformed JSON |
+| `PUT /employees/{id}` | Partial update. Omitted fields are kept, and provided fields must be 2–50 non-blank characters | `200` | `400`, `404` |
+| `DELETE /employees/{id}` | Delete an employee | `204` | `404` |
+
+Every error uses the same JSON shape:
+
+```json
+{
+  "timestamp": "2026-01-01T12:00:00Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Validation failed",
+  "path": "/employees",
+  "errors": { "name": "Name must be 2-50 characters" }
+}
+```
+
+Unknown paths return `404` and unsupported methods return `405`, both in the same format rather than as server errors.
 
 ## Running the Application
 
@@ -75,13 +96,14 @@ Employee_Management_System/
        http://localhost:8080/employees
      ```
 
-## Contributing
+## Testing
 
-1. Fork the repo and create a branch (`git checkout -b feature/fooBar`).
-2. Commit your changes (`git commit -am 'Add some feature'`).
-3. Push to the branch (`git push origin feature/fooBar`).
-4. Open a pull request.
+```bash
+./mvnw test
+```
 
-## License
+- **`EmployeeServiceTest`**: business logic in isolation, with the repository mocked by Mockito (lookups, partial updates, and not-found handling for get, update and delete).
+- **`EmployeeMapperTest`**: DTO ↔ entity mapping, including null handling.
+- **`EmployeeApiIntegrationTest`**: real HTTP requests through MockMvc to the controller, service, JPA and H2. Covers every status code above, validation messages, the error-body shape, and the 404/405 handling for unknown routes.
 
-This project currently has no explicit license file. If you plan to use the code, consider contacting the repository owner for clarification.
+CI runs the full suite on every push.

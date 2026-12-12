@@ -41,6 +41,9 @@ public class EmployeeService {
 	}
 
 	public void delete(Long id) {
+		if (!repository.existsById(id)) {
+			throw new NotFoundException("Employee not found: " + id);
+		}
 		repository.deleteById(id);
 	}
 }

@@ -6,10 +6,16 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -33,6 +39,25 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<Map<String, Object>> handleBadJson(HttpMessageNotReadableException ex,
 			HttpServletRequest req) {
 		return build(HttpStatus.BAD_REQUEST, "Malformed JSON request", req, null);
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+			HttpServletRequest req) {
+		return build(HttpStatus.BAD_REQUEST, "Invalid value for '" + ex.getName() + "'", req, null);
+	}
+
+	/**
+	 * Spring's own web errors (unknown path -> 404, wrong method -> 405, unsupported media type -> 415)
+	 * implement ErrorResponse. Keep their status instead of letting the catch-all turn them into 500s.
+	 */
+	@ExceptionHandler({ NoResourceFoundException.class, HttpRequestMethodNotSupportedException.class,
+			HttpMediaTypeNotSupportedException.class })
+	public ResponseEntity<Map<String, Object>> handleSpringWebError(Exception ex, HttpServletRequest req) {
+		HttpStatusCode code = ((ErrorResponse) ex).getStatusCode();
+		HttpStatus status = HttpStatus.resolve(code.value());
+		return build(status != null ? status : HttpStatus.INTERNAL_SERVER_ERROR,
+				status != null ? status.getReasonPhrase() : "Error", req, null);
 	}
 
 	@ExceptionHandler(Exception.class)
